@@ -1,0 +1,23 @@
+Create these measures individually in Power BI Desktop (Modeling > New measure). Rename the imported prediction table Transactions. Amounts are dataset currency units.
+
+Total Transactions = COUNTROWS(Transactions)
+Actual Fraud = CALCULATE([Total Transactions], Transactions[actual_fraud] = 1)
+Flagged Transactions = CALCULATE([Total Transactions], Transactions[predicted_fraud] = 1)
+Fraud Rate = DIVIDE([Actual Fraud], [Total Transactions], 0)
+True Positives = CALCULATE([Total Transactions], Transactions[outcome] = "TP")
+False Positives = CALCULATE([Total Transactions], Transactions[outcome] = "FP")
+False Negatives = CALCULATE([Total Transactions], Transactions[outcome] = "FN")
+True Negatives = CALCULATE([Total Transactions], Transactions[outcome] = "TN")
+Recall = DIVIDE([True Positives], [True Positives] + [False Negatives], 0)
+Precision = DIVIDE([True Positives], [True Positives] + [False Positives], 0)
+F1 = DIVIDE(2 * [Precision] * [Recall], [Precision] + [Recall], 0)
+Total Transaction Value = SUM(Transactions[amount])
+Detected Fraud Value = CALCULATE([Total Transaction Value], Transactions[outcome] = "TP")
+Missed Fraud Value = CALCULATE([Total Transaction Value], Transactions[outcome] = "FN")
+Investigation Cost = 5 * [False Positives]
+Estimated Error Cost = SUM(Transactions[estimated_cost])
+
+Calculated column (not a measure):
+Transaction Date = DATE(YEAR(Transactions[timestamp]),MONTH(Transactions[timestamp]),DAY(Transactions[timestamp]))
+
+Optional model comparison: import model_metrics.csv as ModelMetrics; filter split=test and mode=optimized. Use average_precision, pr_auc, roc_auc, cost by model. These are fixed global metrics; they must not be presented as dynamically recalculated by transaction slicers.

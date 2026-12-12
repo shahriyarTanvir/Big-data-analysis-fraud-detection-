@@ -1,0 +1,86 @@
+{
+  "splits": [
+    {
+      "name": "train",
+      "rows": 389003,
+      "fraud": 1776,
+      "start": "2020-06-21 12:14:25",
+      "end": "2020-11-20 18:25:35"
+    },
+    {
+      "name": "validation",
+      "rows": 83358,
+      "fraud": 283,
+      "start": "2020-11-20 18:26:42",
+      "end": "2020-12-13 20:01:30"
+    },
+    {
+      "name": "test",
+      "rows": 83358,
+      "fraud": 86,
+      "start": "2020-12-13 20:01:56",
+      "end": "2020-12-31 23:59:34"
+    }
+  ],
+  "cost_assumptions": {
+    "false_positive": 5.0,
+    "false_negative": "missed transaction amount",
+    "currency": "dataset units (not BDT)"
+  },
+  "selected_model": "Logistic Regression",
+  "threshold": 0.677590877822968,
+  "features": [
+    "amt",
+    "hour",
+    "weekday",
+    "is_weekend",
+    "distance_km",
+    "log_amt",
+    "seconds_since_previous",
+    "has_history",
+    "previous_merchant_count",
+    "previous_category_count",
+    "count_5min",
+    "count_1h",
+    "count_24h",
+    "count_7d",
+    "count_30d",
+    "sum_24h",
+    "mean_7d",
+    "mean_30d",
+    "std_30d",
+    "amount_ratio_30d",
+    "amount_zscore_30d"
+  ],
+  "selection": "lowest validation cost, ties by AP",
+  "test_metrics": {
+    "threshold": 0.677590877822968,
+    "average_precision": 0.09698911220271751,
+    "pr_auc": 0.09528173466372421,
+    "roc_auc": 0.9868681954569726,
+    "accuracy": 0.984428609131697,
+    "precision": 0.051111111111111114,
+    "recall": 0.8023255813953488,
+    "f1": 0.09610027855153204,
+    "tn": 81991,
+    "fp": 1281,
+    "fn": 17,
+    "tp": 69,
+    "cost": 9368.34
+  },
+  "test_default": {
+    "threshold": 0.5,
+    "average_precision": 0.09698911220271751,
+    "pr_auc": 0.09528173466372421,
+    "roc_auc": 0.9868681954569726,
+    "accuracy": 0.9767508817390053,
+    "precision": 0.037462537462537464,
+    "recall": 0.872093023255814,
+    "f1": 0.07183908045977011,
+    "tn": 81345,
+    "fp": 1927,
+    "fn": 11,
+    "tp": 75,
+    "cost": 11609.82
+  }
+}

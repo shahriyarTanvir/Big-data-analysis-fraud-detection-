@@ -1,0 +1,161 @@
+DEFINE
+    // 1. Core Volume & Classification Outcome Measures
+    MEASURE 'Transactions'[Total Transactions] =
+        COUNTROWS('Transactions')
+
+    MEASURE 'Transactions'[Actual Fraud] =
+        CALCULATE([Total Transactions], 'Transactions'[actual_fraud] = 1)
+
+    MEASURE 'Transactions'[Legitimate Transactions] =
+        CALCULATE([Total Transactions], 'Transactions'[actual_fraud] = 0)
+
+    MEASURE 'Transactions'[Flagged Transactions] =
+        CALCULATE([Total Transactions], 'Transactions'[predicted_fraud] = 1)
+
+    MEASURE 'Transactions'[Fraud Rate] =
+        DIVIDE([Actual Fraud], [Total Transactions], 0)
+
+    MEASURE 'Transactions'[True Positives] =
+        CALCULATE([Total Transactions], 'Transactions'[outcome] = "TP")
+
+    MEASURE 'Transactions'[True Negatives] =
+        CALCULATE([Total Transactions], 'Transactions'[outcome] = "TN")
+
+    MEASURE 'Transactions'[False Positives] =
+        CALCULATE([Total Transactions], 'Transactions'[outcome] = "FP")
+
+    MEASURE 'Transactions'[False Negatives] =
+        CALCULATE([Total Transactions], 'Transactions'[outcome] = "FN")
+
+    // 2. Dynamic Detection Quality Measures
+    MEASURE 'Transactions'[Precision] =
+        DIVIDE([True Positives], [True Positives] + [False Positives], 0)
+
+    MEASURE 'Transactions'[Recall] =
+        DIVIDE([True Positives], [True Positives] + [False Negatives], 0)
+
+    MEASURE 'Transactions'[F1 Score] =
+        DIVIDE(2 * [Precision] * [Recall], [Precision] + [Recall], 0)
+
+    MEASURE 'Transactions'[False Positive Rate] =
+        DIVIDE([False Positives], [False Positives] + [True Negatives], 0)
+
+    MEASURE 'Transactions'[False Negative Rate] =
+        DIVIDE([False Negatives], [False Negatives] + [True Positives], 0)
+
+    MEASURE 'Transactions'[Average Fraud Score] =
+        AVERAGE('Transactions'[fraud_score])
+
+    // 3. Simulated Financial Risk & Cost Measures
+    MEASURE 'Transactions'[Total Transaction Value] =
+        SUM('Transactions'[amount])
+
+    MEASURE 'Transactions'[Average Transaction Amount] =
+        DIVIDE([Total Transaction Value], [Total Transactions], 0)
+
+    MEASURE 'Transactions'[Actual Fraudulent Transaction Value] =
+        CALCULATE([Total Transaction Value], 'Transactions'[actual_fraud] = 1)
+
+    MEASURE 'Transactions'[Detected Fraud Value] =
+        CALCULATE([Total Transaction Value], 'Transactions'[outcome] = "TP")
+
+    MEASURE 'Transactions'[Missed Fraud Value] =
+        CALCULATE([Total Transaction Value], 'Transactions'[outcome] = "FN")
+
+    MEASURE 'Transactions'[Investigation Cost] =
+        5 * [False Positives]
+
+    MEASURE 'Transactions'[Estimated Error Cost] =
+        SUM('Transactions'[estimated_cost])
+
+    MEASURE 'Transactions'[Detected Fraud Value Share] =
+        DIVIDE([Detected Fraud Value], [Actual Fraudulent Transaction Value], 0)
+
+    // 4. Cost Optimization Measures (from disconnected ModelMetrics)
+    MEASURE 'Transactions'[Cost Before Optimization] =
+        CALCULATE(
+            SELECTEDVALUE('ModelMetrics'[cost]),
+            REMOVEFILTERS('ModelMetrics'),
+            'ModelMetrics'[model] = "Logistic Regression",
+            'ModelMetrics'[split] = "test",
+            'ModelMetrics'[mode] = "default"
+        )
+
+    MEASURE 'Transactions'[Cost After Optimization] =
+        CALCULATE(
+            SELECTEDVALUE('ModelMetrics'[cost]),
+            REMOVEFILTERS('ModelMetrics'),
+            'ModelMetrics'[model] = "Logistic Regression",
+            'ModelMetrics'[split] = "test",
+            'ModelMetrics'[mode] = "optimized"
+        )
+
+    MEASURE 'Transactions'[Estimated Cost Reduction] =
+        [Cost Before Optimization] - [Cost After Optimization]
+
+    MEASURE 'Transactions'[Estimated Cost Reduction %] =
+        DIVIDE([Estimated Cost Reduction], [Cost Before Optimization], 0)
+
+    // 5. Conditional Formatting Helper
+    MEASURE 'Transactions'[Outcome Severity Color] =
+        SWITCH(
+            SELECTEDVALUE('Transactions'[outcome]),
+            "FN", "#DC2626",
+            "TP", "#16A34A",
+            "FP", "#D97706",
+            "#64748B"
+        )
+
+    // 6. Fixed Global Model Evaluation Measures (ModelMetrics)
+    MEASURE 'ModelMetrics'[Model PR-AUC] =
+        AVERAGE('ModelMetrics'[pr_auc])
+
+    MEASURE 'ModelMetrics'[Model Average Precision] =
+        AVERAGE('ModelMetrics'[average_precision])
+
+    MEASURE 'ModelMetrics'[Model ROC-AUC] =
+        AVERAGE('ModelMetrics'[roc_auc])
+
+    MEASURE 'ModelMetrics'[Model Precision] =
+        AVERAGE('ModelMetrics'[precision])
+
+    MEASURE 'ModelMetrics'[Model Recall] =
+        AVERAGE('ModelMetrics'[recall])
+
+    MEASURE 'ModelMetrics'[Model F1 Score] =
+        AVERAGE('ModelMetrics'[f1])
+
+    MEASURE 'ModelMetrics'[Model Threshold] =
+        AVERAGE('ModelMetrics'[threshold])
+
+    MEASURE 'ModelMetrics'[Model Estimated Cost] =
+        SUM('ModelMetrics'[cost])
+
+    MEASURE 'ModelMetrics'[Model TP] =
+        SUM('ModelMetrics'[tp])
+
+    MEASURE 'ModelMetrics'[Model FP] =
+        SUM('ModelMetrics'[fp])
+
+    MEASURE 'ModelMetrics'[Model TN] =
+        SUM('ModelMetrics'[tn])
+
+    MEASURE 'ModelMetrics'[Model FN] =
+        SUM('ModelMetrics'[fn])
+
+EVALUATE
+SUMMARIZECOLUMNS(
+    "Total Transactions", [Total Transactions],
+    "Actual Fraud", [Actual Fraud],
+    "Fraud Rate", [Fraud Rate],
+    "Precision", [Precision],
+    "Recall", [Recall],
+    "F1 Score", [F1 Score],
+    "Detected Fraud Value", [Detected Fraud Value],
+    "Missed Fraud Value", [Missed Fraud Value],
+    "Investigation Cost", [Investigation Cost],
+    "Estimated Error Cost", [Estimated Error Cost],
+    "Cost Before Optimization", [Cost Before Optimization],
+    "Cost After Optimization", [Cost After Optimization],
+    "Estimated Cost Reduction", [Estimated Cost Reduction]
+)

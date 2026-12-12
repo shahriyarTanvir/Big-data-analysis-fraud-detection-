@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+data/raw/*
+data/processed/*
+data/duckdb/*
+models/*.joblib
+dashboard/demo_features.csv.gz
+dashboard/fraud_predictions.csv
+*.zip

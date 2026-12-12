@@ -1,0 +1,206 @@
+// =============================================================================
+// FraudGuard — Complete Power BI DAX Measures
+// Semantic Model: FraudGuard Semantic Model
+// Tables: Transactions, Calendar (1:N -> Transactions[transaction_date]),
+//         ModelMetrics (disconnected), PRCurveData (disconnected),
+//         ROCCurveData (disconnected), ValidationCostCurve (disconnected)
+// Currency Note: All monetary values are dataset units (not BDT/real bank USD).
+//                Cost assumptions: FP = 5.0 units; FN = missed transaction amount.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 1. Core Volume & Classification Outcome Measures (Dynamic on Transactions)
+// -----------------------------------------------------------------------------
+
+Total Transactions =
+COUNTROWS(Transactions)
+// Format: Whole Number (#,##0) | Unfiltered expected: 83,358
+
+Actual Fraud =
+CALCULATE([Total Transactions], Transactions[actual_fraud] = 1)
+// Format: Whole Number (#,##0) | Unfiltered expected: 86
+
+Legitimate Transactions =
+CALCULATE([Total Transactions], Transactions[actual_fraud] = 0)
+// Format: Whole Number (#,##0) | Unfiltered expected: 83,272
+
+Flagged Transactions =
+CALCULATE([Total Transactions], Transactions[predicted_fraud] = 1)
+// Format: Whole Number (#,##0) | Unfiltered expected: 1,350
+
+Fraud Rate =
+DIVIDE([Actual Fraud], [Total Transactions], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 0.10% (0.001032)
+
+True Positives =
+CALCULATE([Total Transactions], Transactions[outcome] = "TP")
+// Format: Whole Number (#,##0) | Unfiltered expected: 69
+
+True Negatives =
+CALCULATE([Total Transactions], Transactions[outcome] = "TN")
+// Format: Whole Number (#,##0) | Unfiltered expected: 81,991
+
+False Positives =
+CALCULATE([Total Transactions], Transactions[outcome] = "FP")
+// Format: Whole Number (#,##0) | Unfiltered expected: 1,281
+
+False Negatives =
+CALCULATE([Total Transactions], Transactions[outcome] = "FN")
+// Format: Whole Number (#,##0) | Unfiltered expected: 17
+
+// -----------------------------------------------------------------------------
+// 2. Dynamic Detection Quality Measures (Dynamic on Transactions)
+// -----------------------------------------------------------------------------
+
+Precision =
+DIVIDE([True Positives], [True Positives] + [False Positives], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 5.11% (0.051111)
+
+Recall =
+DIVIDE([True Positives], [True Positives] + [False Negatives], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 80.23% (0.802326)
+
+F1 Score =
+DIVIDE(2 * [Precision] * [Recall], [Precision] + [Recall], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 9.61% (0.096100)
+// Note: Equivalent to [F1] in dashboard/DAX_measures.txt.
+
+False Positive Rate =
+DIVIDE([False Positives], [False Positives] + [True Negatives], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 1.54% (0.015383)
+
+False Negative Rate =
+DIVIDE([False Negatives], [False Negatives] + [True Positives], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 19.77% (0.197674)
+
+Average Fraud Score =
+AVERAGE(Transactions[fraud_score])
+// Format: Decimal Number (0.0000) | Unfiltered expected: 0.0712
+
+// -----------------------------------------------------------------------------
+// 3. Simulated Financial Risk & Cost Measures (Dynamic on Transactions)
+// -----------------------------------------------------------------------------
+
+Total Transaction Value =
+SUM(Transactions[amount])
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 5,757,324.82
+
+Average Transaction Amount =
+DIVIDE([Total Transaction Value], [Total Transactions], 0)
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 69.07
+
+Actual Fraudulent Transaction Value =
+CALCULATE([Total Transaction Value], Transactions[actual_fraud] = 1)
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 50,137.18
+
+Detected Fraud Value =
+CALCULATE([Total Transaction Value], Transactions[outcome] = "TP")
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 47,173.84
+// Note: Simulated fraud value intercepted; NOT realized bank savings.
+
+Missed Fraud Value =
+CALCULATE([Total Transaction Value], Transactions[outcome] = "FN")
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 2,963.34
+
+Investigation Cost =
+5 * [False Positives]
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 6,405.00
+
+Estimated Error Cost =
+SUM(Transactions[estimated_cost])
+// Format: Decimal Number (#,##0.00) | Unfiltered expected: 9,368.34
+// Verification: [Investigation Cost] + [Missed Fraud Value] = 6,405.00 + 2,963.34 = 9,368.34
+
+Detected Fraud Value Share =
+DIVIDE([Detected Fraud Value], [Actual Fraudulent Transaction Value], 0)
+// Format: Percentage (0.00%) | Unfiltered expected: 94.09% (47,173.84 / 50,137.18)
+
+// -----------------------------------------------------------------------------
+// 4. Cost Optimization & Global Model Benchmark Measures (Disconnected ModelMetrics)
+//    Note: fraud_predictions.csv stores predictions only at the locked optimized
+//    threshold (0.6776), not at the default 0.50 threshold. Therefore, Cost Before
+//    Optimization and Estimated Cost Reduction read from disconnected ModelMetrics
+//    for the deployed Logistic Regression model on the held-out test split.
+// -----------------------------------------------------------------------------
+
+Cost Before Optimization =
+CALCULATE(
+    SELECTEDVALUE(ModelMetrics[cost]),
+    REMOVEFILTERS(ModelMetrics),
+    ModelMetrics[model] = "Logistic Regression",
+    ModelMetrics[split] = "test",
+    ModelMetrics[mode] = "default"
+)
+// Format: Decimal Number (#,##0.00) | Expected: 11,609.82 (threshold = 0.50)
+
+Cost After Optimization =
+CALCULATE(
+    SELECTEDVALUE(ModelMetrics[cost]),
+    REMOVEFILTERS(ModelMetrics),
+    ModelMetrics[model] = "Logistic Regression",
+    ModelMetrics[split] = "test",
+    ModelMetrics[mode] = "optimized"
+)
+// Format: Decimal Number (#,##0.00) | Expected: 9,368.34 (threshold = 0.6776)
+
+Estimated Cost Reduction =
+[Cost Before Optimization] - [Cost After Optimization]
+// Format: Decimal Number (#,##0.00) | Expected: 2,241.48
+
+Estimated Cost Reduction % =
+DIVIDE([Estimated Cost Reduction], [Cost Before Optimization], 0)
+// Format: Percentage (0.00%) | Expected: 19.31%
+
+// -----------------------------------------------------------------------------
+// 5. Global Model Evaluation Measures (For Page 3 & Page 4 ModelMetrics Visuals)
+//    Keep ModelMetrics disconnected from Transactions and Calendar.
+// -----------------------------------------------------------------------------
+
+Model PR-AUC =
+AVERAGE(ModelMetrics[pr_auc])
+
+Model Average Precision =
+AVERAGE(ModelMetrics[average_precision])
+
+Model ROC-AUC =
+AVERAGE(ModelMetrics[roc_auc])
+
+Model Precision =
+AVERAGE(ModelMetrics[precision])
+
+Model Recall =
+AVERAGE(ModelMetrics[recall])
+
+Model F1 Score =
+AVERAGE(ModelMetrics[f1])
+
+Model Threshold =
+AVERAGE(ModelMetrics[threshold])
+
+Model Estimated Cost =
+SUM(ModelMetrics[cost])
+
+Model TP =
+SUM(ModelMetrics[tp])
+
+Model FP =
+SUM(ModelMetrics[fp])
+
+Model TN =
+SUM(ModelMetrics[tn])
+
+Model FN =
+SUM(ModelMetrics[fn])
+
+// -----------------------------------------------------------------------------
+// 6. Helper Conditional Formatting Measure (For Page 5 Transaction Explorer)
+// -----------------------------------------------------------------------------
+
+Outcome Severity Color =
+SWITCH(
+    SELECTEDVALUE(Transactions[outcome]),
+    "FN", "#DC2626",
+    "TP", "#16A34A",
+    "FP", "#D97706",
+    "#64748B"
+)
